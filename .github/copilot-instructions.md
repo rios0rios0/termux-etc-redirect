@@ -32,7 +32,7 @@ Three tiers sharing a duplicated redirect table (`REDIRECT_TABLE`):
 - `$PREFIX` defaults to `/data/data/com.termux/files/usr`.
 - `TERMUX_ETC_LD_PRELOAD` is a **contract**, not an implementation detail: Tier 3 parks `LD_PRELOAD` under that name and shell rc files (the `rios0rios0/dotfiles` `.zshenv`, whose Claude wrapper parks under the same name itself) restore it from there. Renaming it breaks every rc file that restores it.
 - Tier 1 uses raw `syscall(__NR_faccessat, ...)` to check file existence, avoiding infinite recursion through the intercepted `access()`.
-- Nesting `termux-etc-*` wrappers (Tier 2 → Tier 2, Tier 3 → Tier 2, etc.) is handled by the reentrancy guard — the inner wrapper short-circuits to `execvp` and relies on the outer filter. Wrapping Tier 2 under a non-redirect tracer (e.g. `strace`) also triggers the guard, so no redirects happen; use Tier 3 when you need composable tracing.
+- Nesting `termux-etc-*` wrappers (Tier 2 → Tier 2, Tier 3 → Tier 2, etc.) is handled by the reentrancy guard — the inner wrapper short-circuits to `execvp` and relies on the outer filter. Both Tier 2 and Tier 3 also short-circuit when a tracer is already attached (`TracerPid > 0`), so running either under `strace` or `gdb` performs no redirects. Tier 3 holds no ptrace slot, so to trace with redirects active, run the tracer inside it (`termux-etc-mount strace <cmd>`).
 
 ## Testing
 

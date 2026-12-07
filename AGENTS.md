@@ -40,7 +40,7 @@ A hybrid seccomp + ptrace supervisor. Uses two complementary mechanisms:
 
 ### Tier 3: `src/termux-etc-mount.c` → `termux-etc-mount`
 A narrow seccomp supervisor tuned for dynamic musl binaries (Claude Code's `linux-arm64-musl` build, other Alpine-linked tools). Same BPF filter as Tier 2 (aarch64, `openat`-only) and the same SCM_RIGHTS fd-passing pattern, but:
-- **No ptrace at all.** Avoids the "only one tracer per process" kernel rule, so Tier 3 composes cleanly with `strace`/`gdb`, and a Tier 3 child can spawn a Tier 2 subprocess without collision.
+- **No ptrace at all.** Avoids the "only one tracer per process" kernel rule, so a tracer can run inside Tier 3 (`termux-etc-mount strace <cmd>`), and a Tier 3 child can spawn a Tier 2 subprocess without collision. Under an outer tracer, Tier 3's reentrancy guard short-circuits and no redirects happen.
 - **No SIGSYS rewriting.** musl/Node has no fallback for `statx` or `newfstatat` returning `-ENOSYS`; Tier 2's blanket rewrite surfaces as confusing `ENOSYS: lstat` errors in Claude. Tier 3 lets Android's global policy handle SIGSYS natively — Claude and similar workloads never trigger it during normal operation.
 - **LD_PRELOAD parking.** `park_ld_preload()` copies `LD_PRELOAD` to `TERMUX_ETC_LD_PRELOAD` and removes it immediately before `execve`, on both the supervised path and the reentrancy short-circuit. The musl loader treats a bionic preload entry it cannot relocate as fatal (`Error relocating ...: symbol not found`, before `main()`), so the target must start without Termux's shims. Do not simply unset the variable: bionic descendants (the shell behind a Claude tool call, `make`, their scripts) need `termux-exec`'s shebang rewriting, or every `#!/usr/bin/env` script exits 127. A descendant restores the value from the parked copy in its shell rc file. `test/test-mount.c` asserts the target never sees `LD_PRELOAD`, and `make test` sets it to the Tier 1 library so the assertion is exercised rather than skipped.
 
@@ -55,13 +55,13 @@ A narrow seccomp supervisor tuned for dynamic musl binaries (Claude Code's `linu
 
 ## Testing
 
-- `test/test-redirect.c`: Unit tests for the LD_PRELOAD library. Tests `fopen`, `open`, `access`, `stat` interception and verifies unrelated paths are not redirected. Run via `LD_PRELOAD=build/libtermux-etc-redirect.so build/test-redirect`.
-- `test/test-faccessat2.c`: Validates SIGSYS-to-ENOSYS rewrite for a single-threaded `faccessat2` call. Run via `sigsys_launcher build/test-faccessat2` (uses `sigsys_launcher` rather than `termux-etc-seccomp` so the test works from any environment, including from inside an already-wrapped shell where a second `SECCOMP_FILTER_FLAG_NEW_LISTENER` would fail with EBUSY).
-- `test/test-sigsys-threads.c`: Multithreaded regression test for the `clone()` race — 32 threads × 8 direct `faccessat2` syscalls. Verifies that no thread escapes the SIGSYS supervisor before being traced. Run via `sigsys_launcher build/test-sigsys-threads`. Exit 159 (SIGSYS kill) means a thread escaped.
-- `test/test-seccomp-reentrancy.c`: Reentrancy-guard test for Tier 2 — verifies that the supervisor exports `TERMUX_ETC_WRAP_ACTIVE=1` into the child env and that a nested `termux-etc-seccomp` → `termux-etc-seccomp` invocation short-circuits cleanly (no `EBUSY` on duplicate listener install). Run via `termux-etc-seccomp build/test-seccomp-reentrancy`. Its wrapper discovery reads `/proc/<PPID>/exe`, so inside an already-wrapped shell it prints `SKIP` for the nested case and still passes; run it from an unwrapped terminal to exercise that case.
-- `test/test-mount.c`: Integration test for Tier 3 — verifies `/etc/resolv.conf` redirect, inherited-filter presence, unrelated-path passthrough, `LD_PRELOAD` parking (invariant 4: the target never sees `LD_PRELOAD`, and `TERMUX_ETC_LD_PRELOAD` carries the value), and the reentrancy guard. Run via `termux-etc-mount build/test-mount`; `make test` sets `LD_PRELOAD` for that run so invariant 4 is exercised, and adds a `sh -c` check that the parked value reaches a bionic child intact.
-- `test/test-terraform/main.tf`: Manual integration test for Terraform TLS via `termux-etc-seccomp terraform init`.
-- `make test` runs all tiers' unit/integration tests. Tier 2 SIGSYS tests use `sigsys_launcher` (not `termux-etc-seccomp` directly) so the full suite can run from inside a wrapped shell.
+`make test` builds and runs every tier's tests plus `cat /etc/resolv.conf` smoke runs under Tier 2 and Tier 3. Each `test/*.c` header comment states what it checks. What those files don't say:
+
+- The Tier 2 SIGSYS tests (`test-faccessat2`, `test-sigsys-threads`) run under `build/sigsys_launcher`, not `termux-etc-seccomp`, so the suite passes inside an already-wrapped shell, where a second `SECCOMP_FILTER_FLAG_NEW_LISTENER` fails with `EBUSY`. Exit 159 (SIGSYS kill) from `test-sigsys-threads` means a thread escaped the supervisor.
+- `test-seccomp-reentrancy` and `test-mount` find their wrapper through `/proc/<PPID>/exe`; inside a wrapped shell they print `SKIP` for the nested case and still pass. Run them from an unwrapped terminal to exercise it.
+- For the Tier 3 run, `make test` sets `LD_PRELOAD` to the Tier 1 library so `test-mount`'s parking check (invariant 4) runs instead of skipping, and a `sh -c` check confirms the parked value reaches a bionic child.
+- To run one test by hand, copy its line from the `test` target in the `Makefile` (e.g. `build/sigsys_launcher build/test-faccessat2`). The bare wrapper names resolve to whatever is installed in `$PREFIX/bin`.
+- `test/test-terraform/main.tf` is a manual check outside `make test`: `termux-etc-seccomp terraform init`.
 
 ## Target Platform
 
