@@ -70,7 +70,7 @@ them before the generic ones.
 - **Tier 2 rewrites the `SIGSYS` from Android's `faccessat2` trap to `-ENOSYS`** so Go's runtime falls back. Tier 3 deliberately does *not* do that, which is what makes it compose with `strace`, `gdb`, and nested wrappers. Do not "unify" the two.
 - **`sigsys_launcher` installs no `NEW_LISTENER` fd**, which is why it is reentrancy-safe and why `make test` uses it rather than the tier-2 binary. Changing that changes what the test suite actually exercises.
 - **Interposed libc functions must be complete and consistent** — `open`, `openat`, `fopen`, `access`, `faccessat`, `stat`, `lstat` resolved through `dlsym(RTLD_NEXT, …)`. A partially-implemented interposition sends some calls through and not others.
-- **Signal and notification handlers stay async-signal-safe** — no `malloc`, no `stdio` in a handler.
+- **Signal handlers stay async-signal-safe** — no `malloc`, no `stdio` in a handler (e.g. Tier 3's `sigchld_handler` only sets a `sig_atomic_t` flag). `handle_notification` is not a signal handler: it runs on Tier 2's notif thread and in Tier 3's `poll` loop, so `snprintf` and `fprintf` there are fine.
 - **No dependencies beyond libc and the Linux kernel headers**, compiled with `clang` into `build/`.
 
 ### Commands a reviewer should be able to quote
