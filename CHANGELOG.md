@@ -13,6 +13,13 @@ nothing.
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-09
+
+### Changed
+
+- corrected `.github/copilot-instructions.md` and `AGENTS.md` to say that Tier 3, like Tier 2, performs no redirects under an outer tracer and that a tracer must run inside it, condensed the `AGENTS.md` testing notes to what the test headers and `Makefile` do not say, and limited the async-signal-safety check of the `code-review` skill to real signal handlers
+- updated the shared ignore rules of `rios0rios0/pipelines` in `.gitignore`
+
 ## [0.9.2] - 2026-11-04
 
 ### Changed
