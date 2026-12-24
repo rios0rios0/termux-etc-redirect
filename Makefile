@@ -49,7 +49,8 @@ clean:
 # SIGSYS race test therefore uses sigsys_launcher, which is reentrancy-safe
 # (no seccomp filter install, no double-listener issue).
 test: all $(BUILD_DIR)/test-redirect $(BUILD_DIR)/test-faccessat2 $(BUILD_DIR)/test-mount \
-         $(BUILD_DIR)/test-seccomp-reentrancy $(BUILD_DIR)/test-sigsys-threads
+         $(BUILD_DIR)/test-seccomp-reentrancy $(BUILD_DIR)/test-sigsys-threads \
+         $(BUILD_DIR)/test-cloexec
 	@echo "=== Tier 1: LD_PRELOAD unit test ==="
 	LD_PRELOAD=$(CURDIR)/$(BUILD_DIR)/$(LIBNAME) $(BUILD_DIR)/test-redirect
 	@echo ""
@@ -65,11 +66,17 @@ test: all $(BUILD_DIR)/test-redirect $(BUILD_DIR)/test-faccessat2 $(BUILD_DIR)/t
 	@echo "=== Tier 2: reentrancy guard test ==="
 	$(CURDIR)/$(BUILD_DIR)/$(BINNAME) $(BUILD_DIR)/test-seccomp-reentrancy
 	@echo ""
+	@echo "=== Tier 2: close-on-exec test ==="
+	$(CURDIR)/$(BUILD_DIR)/$(BINNAME) $(BUILD_DIR)/test-cloexec
+	@echo ""
 	@echo "=== Tier 3: narrow seccomp (no ptrace) integration test ==="
 	$(CURDIR)/$(BUILD_DIR)/$(MOUNTNAME) cat /etc/resolv.conf
 	@echo ""
 	@echo "=== Tier 3: reentrancy guard + LD_PRELOAD parking test ==="
 	LD_PRELOAD=$(CURDIR)/$(BUILD_DIR)/$(LIBNAME) $(CURDIR)/$(BUILD_DIR)/$(MOUNTNAME) $(BUILD_DIR)/test-mount
+	@echo ""
+	@echo "=== Tier 3: close-on-exec test ==="
+	$(CURDIR)/$(BUILD_DIR)/$(MOUNTNAME) $(BUILD_DIR)/test-cloexec
 	@echo ""
 	@echo "=== Tier 3: parked LD_PRELOAD reaches a bionic child intact ==="
 	LD_PRELOAD=$(CURDIR)/$(BUILD_DIR)/$(LIBNAME) $(CURDIR)/$(BUILD_DIR)/$(MOUNTNAME) sh -c \
@@ -92,3 +99,6 @@ $(BUILD_DIR)/test-seccomp-reentrancy: test/test-seccomp-reentrancy.c | $(BUILD_D
 
 $(BUILD_DIR)/test-sigsys-threads: test/test-sigsys-threads.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -o $@ $< -lpthread
+
+$(BUILD_DIR)/test-cloexec: test/test-cloexec.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -o $@ $<

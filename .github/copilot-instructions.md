@@ -8,7 +8,7 @@ This is a C project that provides transparent `/etc/` path redirection for Termu
 
 ```bash
 make          # Build all four artifacts: libtermux-etc-redirect.so, termux-etc-seccomp, termux-etc-mount, sigsys_launcher
-make test     # Run Tier 1 unit tests, Tier 2 integration + faccessat2 SIGSYS + multithreaded clone-race + reentrancy tests, Tier 3 integration + reentrancy + LD_PRELOAD parking tests (LD_PRELOAD is set to the Tier 1 library for that run so the assertion is exercised)
+make test     # Run Tier 1 unit tests, Tier 2 integration + faccessat2 SIGSYS + multithreaded clone-race + reentrancy + close-on-exec tests, Tier 3 integration + reentrancy + LD_PRELOAD parking + close-on-exec tests (LD_PRELOAD is set to the Tier 1 library for that run so the assertion is exercised)
 make install  # Install .so to $PREFIX/lib/, the three binaries to $PREFIX/bin/
 make clean    # Remove build/ directory
 ```
@@ -41,6 +41,7 @@ Three tiers sharing a duplicated redirect table (`REDIRECT_TABLE`):
 - `test/test-sigsys-threads.c`: Multithreaded regression test for the `clone()` race — 32 threads × 8 direct `faccessat2` syscalls, verifying no thread escapes the SIGSYS supervisor. Run via `sigsys_launcher`; exit 159 (SIGSYS kill) means a thread escaped.
 - `test/test-seccomp-reentrancy.c`: Validates Tier 2's reentrancy guard — checks `TERMUX_ETC_WRAP_ACTIVE` export and nested invocation short-circuit.
 - `test/test-mount.c`: Integration tests for Tier 3 — validates `/etc/resolv.conf` redirect, inherited-filter presence, unrelated-path passthrough, `LD_PRELOAD` parking (the target never sees it; `TERMUX_ETC_LD_PRELOAD` carries it), and reentrancy guard.
+- `test/test-cloexec.c`: Run under both Tier 2 and Tier 3 — validates that a redirected file keeps the caller's `O_CLOEXEC` choice, and that a program started afterwards inherits only the descriptor opened without it. Skips inside a wrapped shell, where the installed outer wrapper answers its opens.
 - `make test` runs all three tiers' tests plus smoke tests (`cat /etc/resolv.conf` under both Tier 2 and Tier 3). The SIGSYS tests run under `sigsys_launcher` so the full suite passes even from inside a wrapped shell. The Tier 3 run sets `LD_PRELOAD` to the Tier 1 library so the parking assertion is exercised rather than skipped, and a second check runs `sh -c` under the wrapper to prove the parked value reaches a bionic child intact.
 
 ## Code Style

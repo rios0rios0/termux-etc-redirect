@@ -1,0 +1,3 @@
+kind: 'Fixed'
+body: 'fixed the lost `O_CLOEXEC` of redirected files under `termux-etc-seccomp` and `termux-etc-mount`: a program that asked for close-on-exec got a descriptor without it, so every program it started inherited the open file'
+time: '2026-12-24T04:15:10.450464789Z'

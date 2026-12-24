@@ -364,7 +364,9 @@ static int handle_notification(int notif_fd) {
         .flags = SECCOMP_ADDFD_FLAG_SEND,
         .srcfd = (unsigned int)redir_fd,
         .newfd = 0,
-        .newfd_flags = 0,
+        /* Close-on-exec belongs to the new descriptor, so the caller's choice
+         * has to be passed on; the kernel accepts no other flag here. */
+        .newfd_flags = (unsigned int)(flags & O_CLOEXEC),
     };
 
     int ret = ioctl(notif_fd, SECCOMP_IOCTL_NOTIF_ADDFD, &addfd);

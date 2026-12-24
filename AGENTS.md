@@ -58,7 +58,7 @@ A narrow seccomp supervisor tuned for dynamic musl binaries (Claude Code's `linu
 `make test` builds and runs every tier's tests plus `cat /etc/resolv.conf` smoke runs under Tier 2 and Tier 3. Each `test/*.c` header comment states what it checks. What those files don't say:
 
 - The Tier 2 SIGSYS tests (`test-faccessat2`, `test-sigsys-threads`) run under `build/sigsys_launcher`, not `termux-etc-seccomp`, so the suite passes inside an already-wrapped shell, where a second `SECCOMP_FILTER_FLAG_NEW_LISTENER` fails with `EBUSY`. Exit 159 (SIGSYS kill) from `test-sigsys-threads` means a thread escaped the supervisor.
-- `test-seccomp-reentrancy` and `test-mount` find their wrapper through `/proc/<PPID>/exe`; inside a wrapped shell they print `SKIP` for the nested case and still pass. Run them from an unwrapped terminal to exercise it.
+- `test-seccomp-reentrancy` and `test-mount` find their wrapper through `/proc/<PPID>/exe`; inside a wrapped shell they print `SKIP` for the nested case and still pass. `test-cloexec` finds it the same way and skips altogether, because there the installed outer wrapper answers its opens, not the build under test. Run all three from an unwrapped terminal to exercise them.
 - For the Tier 3 run, `make test` sets `LD_PRELOAD` to the Tier 1 library so `test-mount`'s parking check (invariant 4) runs instead of skipping, and a `sh -c` check confirms the parked value reaches a bionic child.
 - To run one test by hand, copy its line from the `test` target in the `Makefile` (e.g. `build/sigsys_launcher build/test-faccessat2`). The bare wrapper names resolve to whatever is installed in `$PREFIX/bin`.
 - `test/test-terraform/main.tf` is a manual check outside `make test`: `termux-etc-seccomp terraform init`.
