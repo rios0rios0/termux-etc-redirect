@@ -35,21 +35,6 @@
  * redirected. */
 #define REDIRECTED_PATH "/etc/resolv.conf"
 
-/* Is our parent a termux-etc-* wrapper, which then answers our opens? */
-static int is_wrapped_directly(void) {
-    char wrapper[PATH_MAX];
-    char link[64];
-    snprintf(link, sizeof(link), "/proc/%d/exe", (int)getppid());
-    ssize_t n = readlink(link, wrapper, sizeof(wrapper) - 1);
-    if (n <= 0) return 0;
-    wrapper[n] = '\0';
-
-    const char *base = strrchr(wrapper, '/');
-    base = base ? base + 1 : wrapper;
-    return strcmp(base, "termux-etc-seccomp") == 0 ||
-           strcmp(base, "termux-etc-mount") == 0;
-}
-
 static int test_descriptor_flag(int cloexec) {
     // given
     const char *how = cloexec ? "with O_CLOEXEC" : "without O_CLOEXEC";
@@ -143,11 +128,28 @@ int main(int argc, char *argv[]) {
     if (argc == 3) return check_inherited(atoi(argv[1]), atoi(argv[2]));
 
     printf("--- close-on-exec tests ---\n");
-    if (!is_wrapped_directly()) {
-        printf("SKIP: not started by a termux-etc-* wrapper directly; run from "
-               "a fresh terminal to test this build\n");
+
+    char wrapper[PATH_MAX];
+    char link[64];
+    snprintf(link, sizeof(link), "/proc/%d/exe", (int)getppid());
+    ssize_t n = readlink(link, wrapper, sizeof(wrapper) - 1);
+    if (n <= 0) {
+        fprintf(stderr, "FAIL: readlink(%s): %s\n", link, strerror(errno));
+        return 1;
+    }
+    wrapper[n] = '\0';
+
+    /* If PPID binary is no termux-etc-* wrapper, the shell is wrapped. */
+    const char *base = strrchr(wrapper, '/');
+    base = base ? base + 1 : wrapper;
+    if (strcmp(base, "termux-etc-seccomp") != 0 &&
+        strcmp(base, "termux-etc-mount") != 0) {
+        printf("SKIP: close-on-exec tests skipped (PPID binary is '%s', not a "
+               "termux-etc-* wrapper; run from a fresh terminal to test this "
+               "build)\n", base);
         return 0;
     }
+
     int rc = 0;
     rc |= test_descriptor_flag(O_CLOEXEC);
     rc |= test_descriptor_flag(0);
