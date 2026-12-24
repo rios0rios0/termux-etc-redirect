@@ -225,6 +225,10 @@ static ssize_t read_proc_string(pid_t pid, unsigned long addr,
 /*
  * Check if `path` matches a redirectable file.
  * Returns fd to the Termux file, or -1 if no redirect needed.
+ *
+ * There is no access() check first: with O_CREAT stripped, open() itself
+ * fails on a missing file, and on any -1 the caller lets the original path
+ * through.
  */
 static int try_redirect(const char *path, int original_flags) {
     if (!path || path[0] != '/') return -1;
@@ -236,8 +240,6 @@ static int try_redirect(const char *path, int original_flags) {
         int n = snprintf(redir, sizeof(redir), "%s%s",
                          g_prefix, REDIRECT_TABLE[i].dest);
         if (n < 0 || (size_t)n >= sizeof(redir)) return -1;
-
-        if (access(redir, F_OK) != 0) return -1;
 
         int flags = original_flags & ~(O_CREAT | O_EXCL | O_TRUNC | O_WRONLY);
         if ((original_flags & O_ACCMODE) == O_WRONLY)
