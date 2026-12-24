@@ -77,8 +77,8 @@ them before the generic ones.
 
 ```bash
 make          # libtermux-etc-redirect.so, termux-etc-seccomp, termux-etc-mount, sigsys_launcher
-make test     # tier 1 unit, tier 2 integration + faccessat2 SIGSYS + clone-race + reentrancy,
-              # tier 3 integration + reentrancy + LD_PRELOAD parking
+make test     # tier 1 unit, tier 2 integration + faccessat2 SIGSYS + clone-race + reentrancy + close-on-exec,
+              # tier 3 integration + reentrancy + LD_PRELOAD parking + close-on-exec
 make install
 make clean
 ```
