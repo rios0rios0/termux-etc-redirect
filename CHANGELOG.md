@@ -13,6 +13,16 @@ nothing.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-30
+
+### Fixed
+
+- fixed the lost `O_CLOEXEC` of redirected files under `termux-etc-seccomp` and `termux-etc-mount`: a program that asked for close-on-exec got a descriptor without it, so every program it started inherited the open file
+
+### Removed
+
+- removed the `access()` check that `termux-etc-seccomp` and `termux-etc-mount` made before opening the Termux file, a check-then-use race that CodeQL reported as `cpp/toctou-race-condition`: `open()` alone fails on a missing file, so the original path is still used when the Termux file is missing or cannot be opened
+
 ## [0.10.0] - 2026-12-23
 
 ### Added
